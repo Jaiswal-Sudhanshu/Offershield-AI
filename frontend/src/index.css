@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-sand: #F8F5EE;
+    --card-surface: rgba(255, 255, 255, 0.82);
+    --canary-yellow: #EEF844;
+    --terracotta-start: #F99E62;
+    --terracotta-end: #ED8240;
+    --text-primary: #141416;
+    --text-muted: #6B6966;
+    --border-subtle: rgba(20, 20, 22, 0.08);
+  }
+}
+
+body {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: #F8F5EE;
+  color: #141416;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.015em;
+}
+
+/* Editorial Warm Glassmorphism & Card Tokens from Reference Mockup */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(25, 20, 15, 0.08);
+  box-shadow: 0 4px 20px -2px rgba(40, 30, 20, 0.04), 0 1px 3px 0 rgba(0, 0, 0, 0.02);
+}
+
+.glass-panel-elevated {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(25, 20, 15, 0.1);
+  box-shadow: 0 12px 36px -4px rgba(40, 30, 20, 0.08), 0 2px 6px 0 rgba(0, 0, 0, 0.03);
+}
+
+.card-canary {
+  background-color: #EEF844;
+  color: #141416;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 8px 30px -4px rgba(220, 230, 50, 0.28);
+}
+
+.card-terracotta {
+  background: linear-gradient(145deg, #F99E62 0%, #ED8240 100%);
+  color: #141416;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 8px 30px -4px rgba(240, 140, 80, 0.28);
+}
+
+.glass-pill {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  color: #141416;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.glass-pill:hover {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(0, 0, 0, 0.16);
+  transform: translateY(-0.5px);
+}
+
+/* Subtle organic border */
+.border-sand {
+  border-color: rgba(25, 20, 15, 0.08);
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F8F5EE;
+}
+::-webkit-scrollbar-thumb {
+  background: #D8D2C6;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #B8B0A2;
+}
