@@ -307,3 +307,258 @@ def test_tenant_document_isolation_and_rbac(db_session, seed_users):
     except HTTPException as e:
         assert e.status_code == 403
 
+
+def test_security_headers_middleware():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    response = client.get("/api/health")
+    assert response.status_code == 200
+
+    # OWASP Headers must be injected by SecurityHeadersMiddleware
+    assert response.headers.get("X-Content-Type-Options") == "nosniff"
+    assert response.headers.get("X-Frame-Options") == "DENY"
+    assert response.headers.get("X-XSS-Protection") == "1; mode=block"
+    assert response.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+    assert "max-age=31536000" in response.headers.get("Strict-Transport-Security", "")
+
+
+def test_magic_byte_file_signature_validation(tmp_path):
+    from app.api.v1.offers import validate_magic_bytes
+
+    # 1. Valid PDF file
+    valid_pdf = tmp_path / "legit_offer.pdf"
+    valid_pdf.write_bytes(b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj\n<<>>\nendobj")
+    assert validate_magic_bytes(str(valid_pdf), ".pdf") is True
+
+    # 2. Valid PNG file
+    valid_png = tmp_path / "stamp.png"
+    valid_png.write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+    assert validate_magic_bytes(str(valid_png), ".png") is True
+
+    # 3. Valid JPEG file
+    valid_jpeg = tmp_path / "seal.jpg"
+    valid_jpeg.write_bytes(b"\xff\xd8\xff\xe0\x00\x10JFIF")
+    assert validate_magic_bytes(str(valid_jpeg), ".jpg") is True
+
+    # 4. Valid UTF-8 Text file
+    valid_txt = tmp_path / "notes.txt"
+    valid_txt.write_bytes(b"Offer terms and conditions agreed by candidate.")
+    assert validate_magic_bytes(str(valid_txt), ".txt") is True
+
+    # 5. Spoofed PE executable disguised as .pdf
+    spoofed_exe_pdf = tmp_path / "malicious.pdf"
+    spoofed_exe_pdf.write_bytes(b"MZ\x90\x00\x03\x00\x00\x00\x04\x00")
+    assert validate_magic_bytes(str(spoofed_exe_pdf), ".pdf") is False
+
+    # 6. Spoofed shell script disguised as .pdf
+    spoofed_sh_pdf = tmp_path / "script.pdf"
+    spoofed_sh_pdf.write_bytes(b"#!/bin/bash\nrm -rf /")
+    assert validate_magic_bytes(str(spoofed_sh_pdf), ".pdf") is False
+
+    # 7. Disguised binary with null bytes in .txt
+    spoofed_txt = tmp_path / "binary.txt"
+    spoofed_txt.write_bytes(b"legit\x00payload\x00secret")
+    assert validate_magic_bytes(str(spoofed_txt), ".txt") is False
+
+
+def test_user_registration_and_duplicate_prevention(db_session):
+    from app.api.v1.auth import register
+    from app.schemas.dtos import UserRegisterRequest
+    from app.models.entities import AuditLog
+
+    req = UserRegisterRequest(
+        email="new_candidate@offershield.io",
+        password="SafePassword2026!",
+        full_name="Samantha Ray",
+        role="candidate"
+    )
+    result = register(req=req, db=db_session)
+    assert result["user"]["email"] == "new_candidate@offershield.io"
+    assert result["user"]["full_name"] == "Samantha Ray"
+    assert result["access_token"] is not None
+
+    # Audit log check
+    audit = db_session.query(AuditLog).filter(
+        AuditLog.action == "USER_REGISTERED",
+        AuditLog.resource_id == result["user"]["id"]
+    ).first()
+    assert audit is not None
+
+    # Invariant: Duplicate registration with case-insensitive collision MUST fail
+    dup_req = UserRegisterRequest(
+        email="NEW_CANDIDATE@OFFERSHIELD.IO",
+        password="DifferentPassword!",
+        full_name="Samantha Clone",
+        role="candidate"
+    )
+    try:
+        register(req=dup_req, db=db_session)
+        assert False, "Should reject duplicate user registration"
+    except HTTPException as e:
+        assert e.status_code == 400
+        assert "already exists" in e.detail.lower()
+
+
+def test_profile_update_and_audit_trail(db_session, seed_users):
+    from app.api.v1.auth import update_me
+    from app.schemas.dtos import UserUpdateRequest
+    from app.models.entities import AuditLog
+
+    candidate = seed_users["candidate"]
+    payload = {"sub": candidate.id, "email": candidate.email, "role": candidate.role}
+
+    update_dto = UserUpdateRequest(
+        full_name="Alex Rivera, Lead Engineer",
+        phone="+1 555 987 6543",
+        location="San Francisco, CA",
+        bio="Full-stack security & verification specialist."
+    )
+    updated_user = update_me(req=update_dto, payload=payload, db=db_session)
+    assert updated_user.full_name == "Alex Rivera, Lead Engineer"
+    assert updated_user.phone == "+1 555 987 6543"
+
+    # Invariant: Verify audit trail captures the profile update
+    audit = db_session.query(AuditLog).filter(
+        AuditLog.action == "USER_PROFILE_UPDATED",
+        AuditLog.user_id == candidate.id
+    ).first()
+    assert audit is not None
+    assert "profile details updated" in audit.details.lower()
+
+
+def test_notification_creation_and_read_state(db_session, seed_users):
+    from app.api.v1.notifications import seed_default_notifications_for_user
+    from app.models.entities import Notification
+
+    candidate = seed_users["candidate"]
+    seed_default_notifications_for_user(db=db_session, user=candidate)
+
+    notifs = db_session.query(Notification).filter(Notification.user_id == candidate.id).all()
+    assert len(notifs) >= 3
+
+    # Mark the first notification as read
+    first_notif = notifs[0]
+    assert first_notif.is_read is False
+    first_notif.is_read = True
+    db_session.commit()
+
+    db_session.refresh(first_notif)
+    assert first_notif.is_read is True
+
+
+def test_platform_services_registry_integrity():
+    from app.api.v1.auth import get_platform_services
+
+    services_data = get_platform_services()
+    assert services_data["system_status"] == "ALL_SYSTEMS_OPERATIONAL"
+    assert float(services_data["overall_health"].rstrip("%")) >= 99.0
+
+    service_ids = [s["id"] for s in services_data["services"]]
+    assert "svc_fingerprint_vault" in service_ids
+    assert "svc_compensation_vault" in service_ids
+
+
+def test_appeal_submission_and_resolution_lifecycle(db_session, seed_users):
+    from app.services.fraud_service import submit_appeal, review_appeal
+    from app.models.entities import AppealStatus, ConfirmedFraudStatus
+
+    candidate = seed_users["candidate"]
+    admin = seed_users["admin"]
+
+    # 1. Create a fraud report and record confirmed decision
+    rep = submit_fraud_report(
+        db=db_session,
+        reporter_id=candidate.id,
+        reported_company="Apex Global Recruitment",
+        incident_description="Fake offer letters issued requesting money."
+    )
+    decision, confirmed_record = record_investigation_decision(
+        db=db_session,
+        admin_id=admin.id,
+        report_id=rep.id,
+        decision_outcome="CONFIRMED",
+        rationale="Evidence substantiated counterfeit letterhead usage."
+    )
+    assert confirmed_record.status == ConfirmedFraudStatus.ACTIVE.value
+
+    # 2. Appellant submits an appeal
+    appeal = submit_appeal(
+        db=db_session,
+        confirmed_record_id=confirmed_record.id,
+        appellant_name="Legal Counsel Apex",
+        appellant_email="legal@apex-global.com",
+        appeal_grounds="The incident was committed by an unauthorized third party using our brand."
+    )
+    assert appeal.status == AppealStatus.APPEAL_SUBMITTED.value
+
+    # Verify status changed to APPEALED on the public record
+    db_session.refresh(confirmed_record)
+    assert confirmed_record.status == ConfirmedFraudStatus.APPEALED.value
+
+    # 3. Admin reviews and upholds appeal
+    reviewed_appeal = review_appeal(
+        db=db_session,
+        appeal_id=appeal.id,
+        admin_id=admin.id,
+        decision=AppealStatus.UPHELD.value,
+        admin_notes="Appeal review complete. Domain hijack confirmed, third-party rogue entity."
+    )
+    assert reviewed_appeal.status == AppealStatus.UPHELD.value
+
+
+def test_consent_expiration_boundary_enforcement(db_session, seed_users):
+    from datetime import datetime, timedelta, timezone
+    from app.models.entities import ConsentStatus
+
+    candidate = seed_users["candidate"]
+    hr = seed_users["hr"]
+
+    offer = Offer(
+        candidate_id=candidate.id,
+        company_name="Stripe",
+        job_title="Security Architect"
+    )
+    db_session.add(offer)
+    db_session.flush()
+
+    comp = CompensationRecord(
+        offer_id=offer.id,
+        candidate_id=candidate.id,
+        ctc=3500000.0,
+        fixed_comp=3000000.0,
+        variable_comp=500000.0
+    )
+    db_session.add(comp)
+    db_session.commit()
+
+    req = create_consent_request(
+        db=db_session,
+        hr_id=hr.id,
+        candidate_id=candidate.id,
+        offer_id=offer.id,
+        purpose="Verification",
+        requested_fields=["ctc"]
+    )
+    grant_consent(
+        db=db_session,
+        consent_id=req.id,
+        candidate_id=candidate.id,
+        permitted_fields=["ctc"],
+        valid_days=7
+    )
+
+    # Artificially expire the consent timestamp
+    req.valid_until = datetime.now(timezone.utc) - timedelta(hours=2)
+    db_session.commit()
+
+    # Attempt access: MUST raise 403 Forbidden with expired notice
+    try:
+        access_compensation_data(db_session, req.id, hr.id)
+        assert False, "Should have raised 403 Forbidden due to expired TTL"
+    except HTTPException as e:
+        assert e.status_code == 403
+        assert "expired" in e.detail.lower()
+
+

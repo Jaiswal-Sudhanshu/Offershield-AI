@@ -27,6 +27,32 @@ ALLOWED_MIME_TYPES = {
 }
 MAX_FILE_SIZE = 15 * 1024 * 1024  # 15MB
 
+
+def validate_magic_bytes(file_path: str, ext: str) -> bool:
+    """
+    Validates file integrity using magic bytes (file signatures) to prevent
+    MIME spoofing, polyglot attacks, or disguised binary execution.
+    """
+    try:
+        with open(file_path, "rb") as f:
+            header = f.read(16)
+
+        if ext == ".pdf":
+            return header.startswith(b"%PDF-")
+        elif ext == ".png":
+            return header.startswith(b"\x89PNG\r\n\x1a\n")
+        elif ext in [".jpg", ".jpeg"]:
+            return header.startswith(b"\xff\xd8\xff")
+        elif ext == ".txt":
+            # Disallow PE/ELF/Mach-O executable binary signatures inside .txt uploads
+            if header.startswith(b"MZ") or header.startswith(b"\x7fELF") or header.startswith(b"\xca\xfe\xba\xbe"):
+                return False
+            # Text files shouldn't have binary null bytes in the header
+            return b"\x00" not in header
+        return True
+    except Exception:
+        return False
+
 @router.post("/upload", response_model=OfferDetailDTO)
 async def upload_offer_document(
     file: UploadFile = File(...),
@@ -68,6 +94,15 @@ async def upload_offer_document(
                     detail="File exceeds maximum permissible size of 15 MB"
                 )
             buffer.write(chunk)
+
+    # 2.1 Magic-byte validation to prevent MIME-type spoofing and polyglot payloads
+    if not validate_magic_bytes(file_path, ext):
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Security validation failed: File signature (magic bytes) does not match the claimed file extension '{ext}'."
+        )
 
     # 3. Cryptographic digest
     sha256_hash = calculate_sha256(file_path)

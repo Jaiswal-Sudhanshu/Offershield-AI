@@ -127,9 +127,15 @@ Please transfer documentation verification security fee of Rs 15,000 to initiate
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-md">
-      <div className="w-full max-w-lg rounded-3xl glass-panel-elevated p-6 sm:p-7 relative text-stone-900">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="upload-modal-title"
+        className="w-full max-w-lg rounded-3xl glass-panel-elevated p-6 sm:p-7 relative text-stone-900"
+      >
         <button
           onClick={onClose}
+          aria-label="Close upload dialog"
           className="absolute top-5 right-5 p-2 rounded-full text-stone-400 hover:text-stone-900 hover:bg-stone-100 transition-colors"
         >
           <X className="w-5 h-5" />
@@ -140,7 +146,7 @@ Please transfer documentation verification security fee of Rs 15,000 to initiate
             <UploadCloud className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-lg font-extrabold text-stone-900 tracking-tight">Upload &amp; Verify Offer Letter</h3>
+            <h3 id="upload-modal-title" className="text-lg font-extrabold text-stone-900 tracking-tight">Upload &amp; Verify Offer Letter</h3>
             <p className="text-xs text-stone-500">AI OCR, SHA-256 duplicate detection &amp; recruiter domain check</p>
           </div>
         </div>

@@ -47,9 +47,15 @@ export const ReportFraudModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-md">
-      <div className="w-full max-w-lg rounded-3xl glass-panel-elevated p-6 sm:p-7 relative text-stone-900">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="report-fraud-title"
+        className="w-full max-w-lg rounded-3xl glass-panel-elevated p-6 sm:p-7 relative text-stone-900"
+      >
         <button
           onClick={onClose}
+          aria-label="Close fraud reporting dialog"
           className="absolute top-5 right-5 p-2 rounded-full text-stone-400 hover:text-stone-900 hover:bg-stone-100 transition-colors"
         >
           <X className="w-5 h-5" />
@@ -60,7 +66,7 @@ export const ReportFraudModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }
             <ShieldAlert className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-lg font-extrabold text-stone-900 tracking-tight">Report Recruitment Fraud</h3>
+            <h3 id="report-fraud-title" className="text-lg font-extrabold text-stone-900 tracking-tight">Report Recruitment Fraud</h3>
             <p className="text-xs text-stone-500">Accountable fraud investigation &amp; verified registry intake</p>
           </div>
         </div>

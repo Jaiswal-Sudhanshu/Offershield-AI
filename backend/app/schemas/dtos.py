@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 # --- Auth Schemas ---
 
@@ -31,8 +31,7 @@ class UserResponse(BaseModel):
     bio: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class UserUpdateRequest(BaseModel):
     full_name: Optional[str] = Field(None, min_length=2, max_length=120)
@@ -79,8 +78,7 @@ class VerificationFindingDTO(BaseModel):
     confidence: float
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class VerificationReportDTO(BaseModel):
     id: str
@@ -94,8 +92,7 @@ class VerificationReportDTO(BaseModel):
     created_at: datetime
     findings: List[VerificationFindingDTO] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class CompensationRecordDTO(BaseModel):
     id: str
@@ -107,8 +104,7 @@ class CompensationRecordDTO(BaseModel):
     is_verified: bool
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class OfferDocumentDTO(BaseModel):
     id: str
@@ -118,8 +114,7 @@ class OfferDocumentDTO(BaseModel):
     sha256_hash: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class OfferDetailDTO(BaseModel):
     id: str
@@ -139,8 +134,7 @@ class OfferDetailDTO(BaseModel):
     compensation: Optional[CompensationRecordDTO] = None
     verification_report: Optional[VerificationReportDTO] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # --- Consent Schemas ---
 
@@ -175,8 +169,7 @@ class ConsentRequestDTO(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class ConsentAccessDataDTO(BaseModel):
     status: str
@@ -212,8 +205,7 @@ class FraudEvidenceDTO(BaseModel):
     file_type: str
     uploaded_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class InvestigationDecisionDTO(BaseModel):
     id: str
@@ -222,8 +214,7 @@ class InvestigationDecisionDTO(BaseModel):
     rationale: str
     decision_date: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class ConfirmedFraudRecordDTO(BaseModel):
     id: str
@@ -235,8 +226,7 @@ class ConfirmedFraudRecordDTO(BaseModel):
     status: str
     published_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class FraudReportDTO(BaseModel):
     id: str
@@ -253,8 +243,7 @@ class FraudReportDTO(BaseModel):
     decision: Optional[InvestigationDecisionDTO] = None
     confirmed_record: Optional[ConfirmedFraudRecordDTO] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # --- Admin & Audit Schemas ---
 
@@ -268,8 +257,7 @@ class AuditLogDTO(BaseModel):
     ip_address: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class AdminStatsDTO(BaseModel):
     total_users: int
@@ -296,8 +284,7 @@ class NotificationDTO(BaseModel):
     link: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class NotificationCreateRequest(BaseModel):
     title: str = Field(..., min_length=2, max_length=150)

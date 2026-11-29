@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import get_current_user_payload, require_role
 from app.models.entities import Company, CompanyVerificationStatus
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 router = APIRouter(prefix="/companies", tags=["Companies & Employers"])
 
@@ -21,8 +21,7 @@ class CompanyDTO(BaseModel):
     verification_status: str
     official_recruiter_domain: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 @router.get("", response_model=List[CompanyDTO])
 def list_companies(
