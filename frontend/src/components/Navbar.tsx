@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { NotificationCenter } from './NotificationCenter';
 import { Shield, Menu, X, ArrowRight, User as UserIcon } from 'lucide-react';
 import { UserRole } from '../types';
 
@@ -88,9 +87,6 @@ export const Navbar: React.FC = () => {
               </Link>
             </nav>
 
-            {/* Notification Center Popover */}
-            <NotificationCenter />
-
             {/* User Session Profile or Sign In / Sign Up */}
             {user ? (
               <div className="flex items-center gap-2">
@@ -171,8 +167,6 @@ export const Navbar: React.FC = () => {
               </Link>
             </nav>
 
-            <NotificationCenter />
-
             <Link
               to="/profile"
               className="p-2 rounded-full bg-white border border-stone-200 text-stone-800"
@@ -190,9 +184,8 @@ export const Navbar: React.FC = () => {
             </button>
           </div>
 
-          {/* Mobile Right Controls: Notification + Hamburger */}
+          {/* Mobile Right Controls: Hamburger */}
           <div className="md:hidden flex items-center gap-2">
-            <NotificationCenter />
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2 rounded-xl text-[#141416] hover:bg-white transition-colors"
