@@ -1,7 +1,7 @@
 import json
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status, Request
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from app.core.database import get_db
 from app.core.security import get_current_user_payload, require_role
 from app.models.entities import ConsentRequest, User, Offer, CompensationRecord
@@ -67,10 +67,21 @@ def get_candidate_consent_requests(
     db: Session = Depends(get_db),
     payload: dict = Depends(get_current_user_payload)
 ):
+    """
+    Fetch candidate consent requests with eager loaded relationships to avoid N+1 queries.
+    """
     candidate_id = payload.get("sub")
-    requests = db.query(ConsentRequest).filter(
-        ConsentRequest.candidate_id == candidate_id
-    ).order_by(ConsentRequest.created_at.desc()).all()
+    requests = (
+        db.query(ConsentRequest)
+        .options(
+            selectinload(ConsentRequest.candidate),
+            selectinload(ConsentRequest.hr),
+            selectinload(ConsentRequest.offer)
+        )
+        .filter(ConsentRequest.candidate_id == candidate_id)
+        .order_by(ConsentRequest.created_at.desc())
+        .all()
+    )
 
     return [serialize_consent(r) for r in requests]
 
@@ -79,10 +90,21 @@ def get_hr_consent_requests(
     db: Session = Depends(get_db),
     payload: dict = Depends(get_current_user_payload)
 ):
+    """
+    Fetch HR consent requests with eager loaded relationships to avoid N+1 queries.
+    """
     hr_id = payload.get("sub")
-    requests = db.query(ConsentRequest).filter(
-        ConsentRequest.hr_id == hr_id
-    ).order_by(ConsentRequest.created_at.desc()).all()
+    requests = (
+        db.query(ConsentRequest)
+        .options(
+            selectinload(ConsentRequest.candidate),
+            selectinload(ConsentRequest.hr),
+            selectinload(ConsentRequest.offer)
+        )
+        .filter(ConsentRequest.hr_id == hr_id)
+        .order_by(ConsentRequest.created_at.desc())
+        .all()
+    )
 
     return [serialize_consent(r) for r in requests]
 

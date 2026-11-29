@@ -562,3 +562,46 @@ def test_consent_expiration_boundary_enforcement(db_session, seed_users):
         assert "expired" in e.detail.lower()
 
 
+def test_cryptographic_verification_certificate(db_session, seed_users):
+    from app.api.v1.offers import get_verification_certificate
+    from app.models.entities import Offer, OfferDocument, VerificationReport, OfferStatus
+
+    candidate = seed_users["candidate"]
+    offer = Offer(
+        candidate_id=candidate.id,
+        company_name="Google LLC",
+        job_title="Senior Site Reliability Engineer"
+    )
+    db_session.add(offer)
+    db_session.flush()
+
+    doc = OfferDocument(
+        offer_id=offer.id,
+        file_name="google_offer.pdf",
+        file_path="/dummy/google_offer.pdf",
+        file_size=1024,
+        mime_type="application/pdf",
+        sha256_hash="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    )
+    db_session.add(doc)
+
+    report = VerificationReport(
+        offer_id=offer.id,
+        overall_status=OfferStatus.VERIFIED_AGAINST_EVIDENCE.value,
+        exact_duplicate_detected=False
+    )
+    db_session.add(report)
+    db_session.commit()
+
+    payload = {"sub": candidate.id, "email": candidate.email, "role": candidate.role}
+    cert = get_verification_certificate(id=offer.id, db=db_session, payload=payload)
+
+    assert cert["certificate_id"].startswith("CERT-OFF-2026-")
+    assert cert["company_name"] == "Google LLC"
+    assert cert["document_sha256"] == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    assert cert["verification_status"] == OfferStatus.VERIFIED_AGAINST_EVIDENCE.value
+    assert len(cert["digital_signature"]) == 64  # SHA-256 HMAC hex digest
+    assert "offershield.ai/verify" in cert["verification_url"]
+
+
+

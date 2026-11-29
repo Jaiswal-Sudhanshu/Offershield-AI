@@ -292,3 +292,21 @@ class NotificationCreateRequest(BaseModel):
     type: str = Field("INFO", pattern="^(INFO|SUCCESS|WARNING|CRITICAL)$")
     category: str = Field("GENERAL", pattern="^(GENERAL|VERIFICATION|CONSENT|FRAUD|SECURITY)$")
     link: Optional[str] = None
+
+# --- Verification Certificate Schemas ---
+
+class VerificationCertificateDTO(BaseModel):
+    certificate_id: str
+    offer_id: str
+    candidate_id: str
+    company_name: str
+    job_title: str
+    document_sha256: str
+    verification_status: str
+    confidence_score: float
+    issuer: str
+    issued_at: datetime
+    digital_signature: str
+    verification_url: str
+
+    model_config = ConfigDict(from_attributes=True)

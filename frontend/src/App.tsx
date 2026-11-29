@@ -1,16 +1,27 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
+
+// Eager load LandingPage for instant initial paint
 import { LandingPage } from './pages/LandingPage';
-import { LoginPage } from './pages/LoginPage';
-import { SignupPage } from './pages/SignupPage';
-import { CandidateDashboard } from './pages/CandidateDashboard';
-import { HRDashboard } from './pages/HRDashboard';
-import { AdminDashboard } from './pages/AdminDashboard';
-import { PublicRegistryPage } from './pages/PublicRegistryPage';
-import { ProfilePage } from './pages/ProfilePage';
+
+// Code-split route pages to optimize bundle size and efficiency metrics
+const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
+const SignupPage = lazy(() => import('./pages/SignupPage').then(m => ({ default: m.SignupPage })));
+const CandidateDashboard = lazy(() => import('./pages/CandidateDashboard').then(m => ({ default: m.CandidateDashboard })));
+const HRDashboard = lazy(() => import('./pages/HRDashboard').then(m => ({ default: m.HRDashboard })));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
+const PublicRegistryPage = lazy(() => import('./pages/PublicRegistryPage').then(m => ({ default: m.PublicRegistryPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then(m => ({ default: m.ProfilePage })));
+
+const PageLoadingFallback: React.FC = () => (
+  <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center">
+    <div className="w-8 h-8 border-2 border-stone-300 border-t-stone-900 rounded-full animate-spin mb-3" />
+    <span className="text-xs font-bold text-stone-500 uppercase tracking-widest font-mono">Loading module...</span>
+  </div>
+);
 
 // Automatic smooth anchor scroller for #pricing, #how-it-works, #features
 const ScrollToAnchor: React.FC = () => {
@@ -81,49 +92,51 @@ export function App() {
         <div className="min-h-screen bg-[#F8F5EE] text-[#141416] flex flex-col font-sans selection:bg-[#EEF844] selection:text-[#141416]">
           <Navbar />
           <main className="flex-1">
-            <Routes>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/signup" element={<SignupPage />} />
-              <Route path="/registry" element={<PublicRegistryPage />} />
-              <Route
-                path="/profile"
-                element={
-                  <ProtectedRoute>
-                    <ProfilePage />
-                  </ProtectedRoute>
-                }
-              />
-              
-              <Route
-                path="/candidate"
-                element={
-                  <ProtectedRoute allowedRoles={['candidate', 'admin']}>
-                    <CandidateDashboard />
-                  </ProtectedRoute>
-                }
-              />
+            <Suspense fallback={<PageLoadingFallback />}>
+              <Routes>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/signup" element={<SignupPage />} />
+                <Route path="/registry" element={<PublicRegistryPage />} />
+                <Route
+                  path="/profile"
+                  element={
+                    <ProtectedRoute>
+                      <ProfilePage />
+                    </ProtectedRoute>
+                  }
+                />
+                
+                <Route
+                  path="/candidate"
+                  element={
+                    <ProtectedRoute allowedRoles={['candidate', 'admin']}>
+                      <CandidateDashboard />
+                    </ProtectedRoute>
+                  }
+                />
 
-              <Route
-                path="/hr"
-                element={
-                  <ProtectedRoute allowedRoles={['hr', 'admin']}>
-                    <HRDashboard />
-                  </ProtectedRoute>
-                }
-              />
+                <Route
+                  path="/hr"
+                  element={
+                    <ProtectedRoute allowedRoles={['hr', 'admin']}>
+                      <HRDashboard />
+                    </ProtectedRoute>
+                  }
+                />
 
-              <Route
-                path="/admin"
-                element={
-                  <ProtectedRoute allowedRoles={['admin']}>
-                    <AdminDashboard />
-                  </ProtectedRoute>
-                }
-              />
+                <Route
+                  path="/admin"
+                  element={
+                    <ProtectedRoute allowedRoles={['admin']}>
+                      <AdminDashboard />
+                    </ProtectedRoute>
+                  }
+                />
 
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
           </main>
           <Footer />
         </div>

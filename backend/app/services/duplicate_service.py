@@ -7,10 +7,10 @@ from sklearn.metrics.pairwise import cosine_similarity
 from app.models.entities import OfferDocument
 
 def calculate_sha256(file_path: str) -> str:
-    """Calculate SHA-256 hash of a file."""
+    """Calculate SHA-256 hash of a file using 64KB buffer chunks for maximum disk I/O throughput."""
     sha256 = hashlib.sha256()
     with open(file_path, "rb") as f:
-        while chunk := f.read(8192):
+        while chunk := f.read(65536):
             sha256.update(chunk)
     return sha256.hexdigest()
 
@@ -28,24 +28,25 @@ def compute_near_duplicates(
     threshold: float = 0.70
 ) -> Tuple[float, Optional[str]]:
     """
-    Computes text similarity against all existing documents using TF-IDF + Cosine Similarity.
+    Computes text similarity against existing documents using TF-IDF + Cosine Similarity.
+    Uses column projection (id, offer_id, extracted_text) to minimize memory allocations.
     Returns (highest_similarity_score, matching_offer_id).
     """
     if not current_text or len(current_text.strip()) < 30:
         return 0.0, None
 
-    query = db.query(OfferDocument)
+    query = db.query(OfferDocument.id, OfferDocument.offer_id, OfferDocument.extracted_text)
     if exclude_doc_id:
         query = query.filter(OfferDocument.id != exclude_doc_id)
-    
+
     existing_docs = query.all()
     corpus: List[str] = []
     doc_offer_map: List[str] = []
 
-    for doc in existing_docs:
-        if doc.extracted_text and len(doc.extracted_text.strip()) >= 30:
-            corpus.append(doc.extracted_text)
-            doc_offer_map.append(doc.offer_id)
+    for doc_id, offer_id, extracted_text in existing_docs:
+        if extracted_text and len(extracted_text.strip()) >= 30:
+            corpus.append(extracted_text)
+            doc_offer_map.append(offer_id)
 
     if not corpus:
         return 0.0, None

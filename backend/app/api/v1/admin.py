@@ -1,6 +1,6 @@
 from typing import List
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from app.core.database import get_db
 from app.core.security import require_role
 from app.models.entities import (
@@ -68,9 +68,21 @@ def get_suspicious_offers(
     db: Session = Depends(get_db),
     payload: dict = Depends(require_role(["admin"]))
 ):
-    reports = db.query(VerificationReport).filter(
+    """
+    Retrieve offers flagged as suspicious or requiring manual review, using eager-loading.
+    """
+    reports = db.query(VerificationReport.offer_id).filter(
         VerificationReport.overall_status.in_([OfferStatus.SUSPICIOUS.value, OfferStatus.MANUAL_REVIEW_REQUIRED.value])
     ).all()
-    offer_ids = [r.offer_id for r in reports]
-    offers = db.query(Offer).filter(Offer.id.in_(offer_ids)).all()
+    offer_ids = [r[0] for r in reports]
+    offers = (
+        db.query(Offer)
+        .options(
+            selectinload(Offer.documents),
+            selectinload(Offer.compensation),
+            selectinload(Offer.verification_report).selectinload(VerificationReport.findings)
+        )
+        .filter(Offer.id.in_(offer_ids))
+        .all()
+    )
     return offers

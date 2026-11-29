@@ -103,17 +103,17 @@ class Offer(Base):
 
     id = Column(String, primary_key=True, default=generate_uuid)
     candidate_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
-    company_name = Column(String, nullable=False)
-    company_domain = Column(String, nullable=True)
+    company_name = Column(String, nullable=False, index=True)
+    company_domain = Column(String, nullable=True, index=True)
     job_title = Column(String, nullable=False)
     candidate_name = Column(String, nullable=True)
     offer_date = Column(String, nullable=True)
     joining_date = Column(String, nullable=True)
-    reference_number = Column(String, nullable=True)
-    recruiter_email = Column(String, nullable=True)
+    reference_number = Column(String, nullable=True, index=True)
+    recruiter_email = Column(String, nullable=True, index=True)
     signatory = Column(String, nullable=True)
-    status = Column(String, default=OfferStatus.PROCESSING.value)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    status = Column(String, default=OfferStatus.PROCESSING.value, index=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
 
     # Relationships
     candidate = relationship("User", back_populates="offers")
@@ -133,7 +133,7 @@ class OfferDocument(Base):
     mime_type = Column(String, nullable=False)
     sha256_hash = Column(String, index=True, nullable=False)
     extracted_text = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
 
     offer = relationship("Offer", back_populates="documents")
 
@@ -194,10 +194,10 @@ class ConsentRequest(Base):
     purpose = Column(String, nullable=False)
     requested_fields = Column(Text, nullable=False)  # JSON array string: ["ctc", "fixed_comp", "variable_comp", "joining_date"]
     permitted_fields = Column(Text, nullable=True)   # JSON array string
-    status = Column(String, default=ConsentStatus.PENDING.value)
-    valid_until = Column(DateTime, nullable=True)
+    status = Column(String, default=ConsentStatus.PENDING.value, index=True)
+    valid_until = Column(DateTime, nullable=True, index=True)
     revoked_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     candidate = relationship("User", foreign_keys=[candidate_id], back_populates="consent_requests_as_candidate")
@@ -226,8 +226,8 @@ class FraudReport(Base):
     reported_recruiter_email = Column(String, nullable=True)
     incident_description = Column(Text, nullable=False)
     evidence_text = Column(Text, nullable=True)
-    status = Column(String, default=FraudReportStatus.SUBMITTED.value)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    status = Column(String, default=FraudReportStatus.SUBMITTED.value, index=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     reporter = relationship("User", back_populates="fraud_reports")
@@ -243,7 +243,7 @@ class FraudEvidence(Base):
     file_name = Column(String, nullable=False)
     file_path = Column(String, nullable=False)
     file_type = Column(String, nullable=False)
-    uploaded_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    uploaded_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
 
     report = relationship("FraudReport", back_populates="evidence_files")
 
@@ -252,10 +252,10 @@ class InvestigationDecision(Base):
 
     id = Column(String, primary_key=True, default=generate_uuid)
     report_id = Column(String, ForeignKey("fraud_reports.id"), nullable=False, unique=True, index=True)
-    admin_id = Column(String, ForeignKey("users.id"), nullable=False)
-    decision = Column(String, nullable=False) # CONFIRMED or NOT_SUBSTANTIATED
+    admin_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    decision = Column(String, nullable=False, index=True) # CONFIRMED or NOT_SUBSTANTIATED
     rationale = Column(Text, nullable=False)
-    decision_date = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    decision_date = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
 
     report = relationship("FraudReport", back_populates="decision")
     confirmed_record = relationship("ConfirmedFraudRecord", back_populates="decision", uselist=False)
@@ -271,8 +271,8 @@ class ConfirmedFraudRecord(Base):
     fraud_type = Column(String, nullable=False)
     public_summary = Column(Text, nullable=False)
     evidence_summary = Column(Text, nullable=False)
-    status = Column(String, default=ConfirmedFraudStatus.ACTIVE.value)
-    published_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    status = Column(String, default=ConfirmedFraudStatus.ACTIVE.value, index=True)
+    published_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
 
     report = relationship("FraudReport", back_populates="confirmed_record")
     decision = relationship("InvestigationDecision", back_populates="confirmed_record")
@@ -286,9 +286,9 @@ class Appeal(Base):
     appellant_name = Column(String, nullable=False)
     appellant_email = Column(String, nullable=False)
     appeal_grounds = Column(Text, nullable=False)
-    status = Column(String, default=AppealStatus.APPEAL_SUBMITTED.value)
+    status = Column(String, default=AppealStatus.APPEAL_SUBMITTED.value, index=True)
     admin_notes = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
     reviewed_at = Column(DateTime, nullable=True)
 
     confirmed_record = relationship("ConfirmedFraudRecord", back_populates="appeals")
@@ -298,12 +298,12 @@ class AuditLog(Base):
 
     id = Column(String, primary_key=True, default=generate_uuid)
     user_id = Column(String, nullable=True, index=True)
-    action = Column(String, nullable=False)
-    resource_type = Column(String, nullable=False)
-    resource_id = Column(String, nullable=False)
+    action = Column(String, nullable=False, index=True)
+    resource_type = Column(String, nullable=False, index=True)
+    resource_id = Column(String, nullable=False, index=True)
     details = Column(Text, nullable=False)
     ip_address = Column(String, nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
 
 class Notification(Base):
     __tablename__ = "notifications"
@@ -314,8 +314,8 @@ class Notification(Base):
     message = Column(Text, nullable=False)
     type = Column(String, default="INFO")  # INFO, SUCCESS, WARNING, CRITICAL
     category = Column(String, default="GENERAL")  # VERIFICATION, CONSENT, FRAUD, SECURITY
-    is_read = Column(Boolean, default=False)
+    is_read = Column(Boolean, default=False, index=True)
     link = Column(String, nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
 
     user = relationship("User", backref="notifications")
